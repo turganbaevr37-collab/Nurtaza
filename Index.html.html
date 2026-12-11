@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cartoon AR Model</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #141824;
+      color: #ffffff;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    #ui {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .badge {
+      background: rgba(20, 24, 36, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      pointer-events: auto;
+    }
+    button#ar-btn {
+      pointer-events: auto;
+      background: #ff6b4a;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255, 107, 74, 0.35);
+    }
+    button#ar-btn:disabled {
+      background: #4b5266;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 24, 36, 0.72);
+      backdrop-filter: blur(8px);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 10;
+      text-align: center;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <div class="badge" id="status">3D Preview Mode</div>
+    <button id="ar-btn" disabled>Enter AR</button>
+  </div>
+  <div id="hint">Drag to rotate • Scroll to zoom • Tap "Enter AR" on supported devices</div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const statusEl = document.getElementById('status');
+    const arBtn = document.getElementById('ar-btn');
+    const hintEl = document.getElementById('hint');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x181d2c);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 50);
+    camera.position.set(0, 0.55, 1.4);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.xr.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b425c, 1.4);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff4e0, 1.6);
+    dirLight.position.set(1.5, 3, 2);
+    scene.add(dirLight);
+
+    // OrbitControls for non-AR preview
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.35, 0);
+    controls.enableDamping = true;
+    controls.update();
+
+    // Build a stylized cartoon character ("Bloop")
+    function createCartoonCharacter() {
+      const root = new THREE.Group();
+
+      const bodyMat = new THREE.MeshToonMaterial({ color: 0xff7a59 });
+      const bellyMat = new THREE.MeshToonMaterial({ color: 0xffe5d9 });
+      const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const pupilMat = new THREE.MeshBasicMaterial({ color: 0x11131a });
+      const hatMat = new THREE.MeshToonMaterial({ color: 0x38bdf8 });
+      const pomMat = new THREE.MeshToonMaterial({ color: 0xfacc15 });
+      const limbMat = new THREE.MeshToonMaterial({ color: 0xe85d3f });
+
+      // Body
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 32, 24), bodyMat);
+      body.scale.set(1, 1.15, 0.95);
+      body.position.y = 0.28;
+      root.add(body);
+
+      // Belly patch
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 18), bellyMat);
+      belly.scale.set(0.95, 1.05, 0.45);
+      belly.position.set(0, 0.25, 0.2);
+      root.add(belly);
+
+      // Head group (for cute bobbing)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.62, 0.02);
+      root.add(headGroup);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 32, 24), bodyMat);
+      head.scale.set(1.12, 0.95, 1);
+      headGroup.add(head);
+
+      // Eyes
+      [-0.085, 0.085].forEach((x) => {
+        const eyeWhite = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), eyeWhiteMat);
+        eyeWhite.position.set(x, 0.03, 0.2);
+        headGroup.add(eyeWhite);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), pupilMat);
+        pupil.position.set(x * 1.05, 0.03, 0.245);
+        headGroup.add(pupil);
+      });
+
+      // Nose
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 16), pomMat);
+      nose.position.set(0, -0.02, 0.24);
+      headGroup.add(nose);
+
+      // Beanie hat + pom-pom
+      const hat = new THREE.Mesh(
+        new THREE.ConeGeometry(0.21, 0.24, 24),
+        hatMat
+      );
+      hat.position.set(0, 0.24, -0.01);
+      hat.rotation.z = -0.12;
+      headGroup.add(
